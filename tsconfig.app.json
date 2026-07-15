@@ -1,0 +1,132 @@
+import type { CallRecord, AppSettings } from '../types';
+import { DEFAULT_SETTINGS } from '../types';
+
+const CALLS_KEY = 'callcoach:calls';
+const SETTINGS_KEY = 'callcoach:settings';
+const ACTIVE_CALL_KEY = 'callcoach:activeCallId';
+
+export function loadCalls(): CallRecord[] {
+  try {
+    const raw = localStorage.getItem(CALLS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed as CallRecord[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCalls(calls: CallRecord[]): void {
+  try {
+    localStorage.setItem(CALLS_KEY, JSON.stringify(calls));
+  } catch (e) {
+    console.error('Failed to save calls', e);
+  }
+}
+
+export function loadSettings(): AppSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      scripts: { ...DEFAULT_SETTINGS.scripts, ...(parsed.scripts || {}) },
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function saveSettings(settings: AppSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (e) {
+    console.error('Failed to save settings', e);
+  }
+}
+
+export function getActiveCallId(): string | null {
+  return localStorage.getItem(ACTIVE_CALL_KEY);
+}
+
+export function setActiveCallId(id: string | null): void {
+  if (id) localStorage.setItem(ACTIVE_CALL_KEY, id);
+  else localStorage.removeItem(ACTIVE_CALL_KEY);
+}
+
+export function exportAllDataJSON(): string {
+  const data = {
+    exportedAt: new Date().toISOString(),
+    calls: loadCalls(),
+    settings: loadSettings(),
+  };
+  return JSON.stringify(data, null, 2);
+}
+
+export function importAllDataJSON(json: string): { ok: boolean; error?: string } {
+  try {
+    const parsed = JSON.parse(json);
+    if (!parsed.calls || !Array.isArray(parsed.calls)) {
+      return { ok: false, error: 'File is missing a "calls" array.' };
+    }
+    saveCalls(parsed.calls);
+    if (parsed.settings) saveSettings(parsed.settings);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Could not parse that file as JSON.' };
+  }
+}
+
+export function callsToCSV(calls: CallRecord[]): string {
+  const headers = [
+    'id', 'createdAt', 'company', 'contactName', 'role', 'phone', 'email', 'industry',
+    'contactType', 'fleetSize', 'vehicleTypes', 'currentAcquisitionMethod', 'currentProvider',
+    'currentNeed', 'futureNeed', 'timeline', 'painPoint', 'objections', 'bestOpportunity',
+    'nextAction', 'followUpDate', 'zoomDate', 'estimateRequested', 'outcome', 'confidence', 'notes',
+  ];
+  const rows = calls.map((c) => [
+    c.id,
+    new Date(c.createdAt).toISOString(),
+    c.company,
+    c.contactName,
+    c.role,
+    c.phone,
+    c.email,
+    c.industry,
+    c.contactType ?? '',
+    c.fleetSize,
+    c.vehicleTypes.join('; '),
+    c.currentAcquisitionMethod,
+    c.currentProvider,
+    c.currentNeed,
+    c.futureNeed,
+    c.timeline,
+    c.painPoint,
+    c.objections.map((o) => o.label).join('; '),
+    c.bestOpportunity,
+    c.nextAction,
+    c.followUpDate,
+    c.zoom?.date ?? '',
+    c.estimateRequested ? 'yes' : 'no',
+    c.outcome ?? '',
+    c.confidence ?? '',
+    (c.notes || '').replace(/\n/g, ' '),
+  ]);
+  const escape = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+  return [headers.join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
+}
+
+export function downloadFile(filename: string, content: string, mime: string): void {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

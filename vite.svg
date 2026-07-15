@@ -1,0 +1,193 @@
+import React, { useState } from 'react';
+import { OBJECTIONS, getObjection } from '../data/objections';
+import { useAppStore } from '../store/AppStore';
+import type { ObjectionLogEntry } from '../types';
+
+interface Props {
+  showNavOffset?: boolean;
+}
+
+type Step = 'list' | 'detail' | 'deeper' | 'resolve';
+
+export const ObjectionPanel: React.FC<Props> = ({ showNavOffset }) => {
+  const { activeCall, updateActiveCallFn, recordQuestion, recordAnswer, settings } = useAppStore();
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<Step>('list');
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [entryId, setEntryId] = useState<string | null>(null);
+
+  if (!activeCall) return null;
+
+  const objection = selectedKey ? getObjection(selectedKey) : null;
+
+  const reset = () => {
+    setOpen(false);
+    setStep('list');
+    setSelectedKey(null);
+    setEntryId(null);
+  };
+
+  const pick = (key: string) => {
+    setSelectedKey(key);
+    setStep('detail');
+    recordQuestion();
+    const obj = getObjection(key);
+    if (obj) {
+      const id = 'obj_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      const entry: ObjectionLogEntry = {
+        id,
+        key: obj.key,
+        label: obj.label,
+        followUpAsked: false,
+        resolvedNextStep: false,
+        timestamp: Date.now(),
+      };
+      setEntryId(id);
+      updateActiveCallFn((c) => ({ ...c, objections: [...c.objections, entry] }));
+    }
+  };
+
+  const markFollowUpAsked = () => {
+    recordAnswer();
+    updateActiveCallFn((c) => ({
+      ...c,
+      objections: c.objections.map((o) => (o.id === entryId ? { ...o, followUpAsked: true } : o)),
+    }));
+  };
+
+  const resolveWithNextStep = () => {
+    updateActiveCallFn((c) => ({
+      ...c,
+      objections: c.objections.map((o) => (o.id === entryId ? { ...o, resolvedNextStep: true } : o)),
+      stage: 'nextstep',
+    }));
+    reset();
+  };
+
+  const exitRespectfully = () => {
+    reset();
+  };
+
+  return (
+    <>
+      <button
+        className={`objection-fab ${showNavOffset ? '' : 'no-nav'}`}
+        onClick={() => {
+          setOpen(true);
+          setStep('list');
+        }}
+      >
+        {'\u26A0'} Objection
+      </button>
+
+      {open && (
+        <div className="sheet-overlay" onClick={reset}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-handle" />
+            {step === 'list' && (
+              <>
+                <div className="sheet-header">
+                  <h3>What did they say?</h3>
+                  <button className="btn-ghost" onClick={reset}>
+                    Close
+                  </button>
+                </div>
+                <div className="chip-grid">
+                  {OBJECTIONS.map((o) => (
+                    <button key={o.key} className="chip" onClick={() => pick(o.key)}>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {step === 'detail' && objection && (
+              <>
+                <div className="sheet-header">
+                  <h3>{objection.label}</h3>
+                  <button className="btn-ghost" onClick={reset}>
+                    Close
+                  </button>
+                </div>
+                <div className="speak-line-tag">Acknowledge, then ask</div>
+                <div className="speak-line">
+                  {objection.acknowledge} {objection.followUp}
+                </div>
+                {objection.note && <p className="muted" style={{ fontSize: 13 }}>{objection.note}</p>}
+                <div className="listen-block">
+                  <div className="listen-icon">{'\u{1F442}'}</div>
+                  <div className="listen-reminder">Stop talking. Let them finish.</div>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => {
+                      markFollowUpAsked();
+                      setStep(objection.deeperFollowUp ? 'deeper' : 'resolve');
+                    }}
+                  >
+                    They Finished
+                  </button>
+                </div>
+              </>
+            )}
+
+            {step === 'deeper' && objection?.deeperFollowUp && (
+              <>
+                <div className="sheet-header">
+                  <h3>Worth going one layer deeper?</h3>
+                  <button className="btn-ghost" onClick={reset}>
+                    Close
+                  </button>
+                </div>
+                <div className="speak-line-tag">Optional follow-up</div>
+                <div className="speak-line">{objection.deeperFollowUp}</div>
+                <div className="btn-row">
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => {
+                      recordQuestion();
+                      setStep('resolve');
+                    }}
+                  >
+                    I asked it
+                  </button>
+                  <button className="btn btn-outline" onClick={() => setStep('resolve')}>
+                    Skip
+                  </button>
+                </div>
+              </>
+            )}
+
+            {step === 'resolve' && (
+              <>
+                <div className="sheet-header">
+                  <h3>Is there a relevant next step?</h3>
+                  <button className="btn-ghost" onClick={reset}>
+                    Close
+                  </button>
+                </div>
+                <p className="muted">
+                  If what they shared points to a real reason to talk again — schedule it now. If not, exit
+                  respectfully and preserve the relationship.
+                </p>
+                <div className="btn-row" style={{ marginTop: 12 }}>
+                  <button className="btn btn-success" onClick={resolveWithNextStep}>
+                    Yes — take me to Next Step
+                  </button>
+                </div>
+                <div className="divider" />
+                <div className="speak-line-tag">Respectful exit</div>
+                <div className="speak-line" style={{ fontSize: 17 }}>
+                  {settings.scripts.respectfulExit.replace('{name}', activeCall.contactName || 'there')}
+                </div>
+                <button className="btn btn-outline" onClick={exitRespectfully}>
+                  Used it — close this
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

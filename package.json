@@ -1,0 +1,52 @@
+import React, { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAppStore } from '../store/AppStore';
+import { CallTopBar } from '../components/CallTopBar';
+import { ObjectionPanel } from '../components/ObjectionPanel';
+import { IdentifyStage } from '../flow/IdentifyStage';
+import { UnderstandStage } from '../flow/UnderstandStage';
+import { ExploreStage } from '../flow/ExploreStage';
+import { NextStepStage } from '../flow/NextStepStage';
+import { SaveStage } from '../flow/SaveStage';
+
+export const CallFlow: React.FC = () => {
+  const { activeCall, updateActiveCall } = useAppStore();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!activeCall) navigate('/');
+  }, [activeCall, navigate]);
+
+  if (!activeCall) return null;
+
+  const handleEndCall = () => {
+    updateActiveCall({ stage: 'save' });
+  };
+
+  return (
+    <div>
+      <CallTopBar call={activeCall} onEndCall={handleEndCall} />
+      <div className="app-main">
+        <div className="progress-path">
+          {['Identify', 'Understand', 'Explore', 'Next Step', 'Save'].map((label, i) => {
+            const stages = ['identify', 'understand', 'explore', 'nextstep', 'save'];
+            const isCurrent = stages[i] === activeCall.stage;
+            return (
+              <React.Fragment key={label}>
+                <span className={isCurrent ? 'current' : ''}>{label}</span>
+                {i < 4 && <span>{'\u2192'}</span>}
+              </React.Fragment>
+            );
+          })}
+        </div>
+
+        {activeCall.stage === 'identify' && <IdentifyStage call={activeCall} />}
+        {activeCall.stage === 'understand' && <UnderstandStage call={activeCall} />}
+        {activeCall.stage === 'explore' && <ExploreStage call={activeCall} />}
+        {activeCall.stage === 'nextstep' && <NextStepStage call={activeCall} />}
+        {activeCall.stage === 'save' && <SaveStage call={activeCall} />}
+      </div>
+      {activeCall.stage !== 'save' && <ObjectionPanel />}
+    </div>
+  );
+};

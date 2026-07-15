@@ -1,0 +1,40 @@
+import React from 'react';
+import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { AppStoreProvider, useAppStore } from './store/AppStore';
+import { BottomNav } from './components/BottomNav';
+import { Home } from './pages/Home';
+import { CallFlow } from './pages/CallFlow';
+import { Dashboard } from './pages/Dashboard';
+import { FollowUps } from './pages/FollowUps';
+import { Settings } from './pages/Settings';
+import { Practice } from './pages/Practice';
+
+const Shell: React.FC = () => {
+  const location = useLocation();
+  const { activeCall } = useAppStore();
+  const isLiveCall = location.pathname === '/call' && !!activeCall && activeCall.stage !== 'save';
+
+  return (
+    <div className="app-shell">
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/call" element={<CallFlow />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/followups" element={<FollowUps />} />
+        <Route path="/practice" element={<Practice />} />
+        <Route path="/settings" element={<Settings />} />
+      </Routes>
+      {!isLiveCall && <BottomNav />}
+    </div>
+  );
+};
+
+const App: React.FC = () => (
+  <AppStoreProvider>
+    <HashRouter>
+      <Shell />
+    </HashRouter>
+  </AppStoreProvider>
+);
+
+export default App;

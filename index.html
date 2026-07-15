@@ -1,0 +1,62 @@
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAppStore } from '../store/AppStore';
+import type { ContactType } from '../types';
+
+const ROLES: { type: ContactType; icon: string; title: string; sub: string }[] = [
+  { type: 'receptionist', icon: '\u260E', title: 'Receptionist / Gatekeeper', sub: 'Find the right person without treating them like an obstacle' },
+  { type: 'owner', icon: '\u{1F464}', title: 'Owner', sub: 'Understand their process before recommending anything' },
+  { type: 'fleetmanager', icon: '\u{1F69A}', title: 'Fleet Manager / Vehicle Decision-Maker', sub: 'They likely already know vehicles and vendors' },
+];
+
+export const Home: React.FC = () => {
+  const { activeCall, startNewCall, updateActiveCall } = useAppStore();
+  const navigate = useNavigate();
+
+  const pick = (type: ContactType) => {
+    if (activeCall) {
+      updateActiveCall({ contactType: type, stage: 'identify' });
+    } else {
+      startNewCall({ contactType: type, stage: 'identify' });
+    }
+    navigate('/call');
+  };
+
+  if (activeCall) {
+    return (
+      <div className="app-main">
+        <div className="hero">
+          <h1 className="hero-title">Call in progress</h1>
+          <p className="hero-sub">
+            You have an active call with {activeCall.contactName || 'someone you haven\u2019t named yet'}. Pick up
+            where you left off, or end it now.
+          </p>
+        </div>
+        <button className="btn btn-primary" onClick={() => navigate('/call')}>
+          Resume call
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-main">
+      <div className="hero">
+        <h1 className="hero-title">Who answered?</h1>
+        <p className="hero-sub">
+          Pick the role and Call Coach will guide you one line at a time — questions first, listening always,
+          pitching last.
+        </p>
+      </div>
+      {ROLES.map((r) => (
+        <button key={r.type} className="role-btn" onClick={() => pick(r.type)}>
+          <span className="role-btn-icon">{r.icon}</span>
+          <span>
+            <div className="role-btn-title">{r.title}</div>
+            <div className="role-btn-sub">{r.sub}</div>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+};

@@ -1,0 +1,120 @@
+import React, { useState } from 'react';
+import { PRACTICE_SCENARIOS, type PracticeScenario } from '../data/practice';
+
+interface Answer {
+  lineId: string;
+  good: boolean;
+  feedback: string;
+}
+
+function randomScenario(excludeId?: string): PracticeScenario {
+  const pool = PRACTICE_SCENARIOS.filter((s) => s.id !== excludeId);
+  return pool[Math.floor(Math.random() * pool.length)] ?? PRACTICE_SCENARIOS[0];
+}
+
+export const Practice: React.FC = () => {
+  const [scenario, setScenario] = useState<PracticeScenario | null>(null);
+  const [lineIdx, setLineIdx] = useState(0);
+  const [answers, setAnswers] = useState<Answer[]>([]);
+  const [done, setDone] = useState(false);
+
+  const start = () => {
+    setScenario(randomScenario());
+    setLineIdx(0);
+    setAnswers([]);
+    setDone(false);
+  };
+
+  if (!scenario) {
+    return (
+      <div className="app-main">
+        <div className="hero">
+          <h1 className="hero-title">Practice mode</h1>
+          <p className="hero-sub">
+            Call Coach plays a random prospect. Choose your next line and get plain-English feedback — no
+            pressure, no live prospect on the other end.
+          </p>
+        </div>
+        <button className="btn btn-primary" onClick={start}>
+          Start a random scenario
+        </button>
+      </div>
+    );
+  }
+
+  if (done) {
+    const goodCount = answers.filter((a) => a.good).length;
+    const pct = Math.round((goodCount / answers.length) * 100) || 0;
+    return (
+      <div className="app-main">
+        <div className="card center">
+          <div className="eyebrow">Scenario complete</div>
+          <h2>{scenario.title}</h2>
+          <div className="stat-value" style={{ fontSize: 40, margin: '10px 0' }}>
+            {pct}%
+          </div>
+          <p className="muted">{goodCount} of {answers.length} choices kept the call in good shape.</p>
+        </div>
+        <div className="card">
+          <div className="eyebrow">What happened, line by line</div>
+          {answers.map((a, i) => (
+            <div className="qa-row" key={i}>
+              <div className="qa-text">
+                <span className={`badge ${a.good ? 'badge-green' : 'badge-amber'}`} style={{ marginRight: 8 }}>
+                  {a.good ? 'Solid' : 'Reconsider'}
+                </span>
+                {a.feedback}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="btn-row">
+          <button className="btn btn-primary" onClick={start}>
+            Try another scenario
+          </button>
+          <button className="btn btn-outline" onClick={() => setScenario(null)}>
+            Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const line = scenario.lines[lineIdx];
+
+  return (
+    <div className="app-main">
+      <div className="page-header">
+        <div>
+          <div className="eyebrow">{scenario.title}</div>
+          <p className="muted" style={{ marginTop: -6, fontSize: 13 }}>{scenario.description}</p>
+        </div>
+      </div>
+      <div className="card">
+        <div className="speak-line-tag">The prospect says</div>
+        <div className="speak-line">{line.prospect}</div>
+        <div className="divider" />
+        <div className="eyebrow">Your options</div>
+        {line.options.map((opt) => (
+          <button
+            key={opt.id}
+            className="role-btn"
+            style={{ marginBottom: 10 }}
+            onClick={() => {
+              setAnswers((prev) => [...prev, { lineId: line.id, good: opt.good, feedback: opt.feedback }]);
+              if (lineIdx + 1 < scenario.lines.length) {
+                setLineIdx(lineIdx + 1);
+              } else {
+                setDone(true);
+              }
+            }}
+          >
+            <span>
+              <div className="role-btn-title">{opt.text}</div>
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};

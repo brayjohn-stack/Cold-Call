@@ -1,0 +1,259 @@
+// ---------------------------------------------------------------------------
+// Call Coach — core data model
+// ---------------------------------------------------------------------------
+
+export type ContactType = 'receptionist' | 'owner' | 'fleetmanager';
+
+export type CallStage =
+  | 'identify'
+  | 'understand'
+  | 'explore'
+  | 'nextstep'
+  | 'save';
+
+export type OutcomeType =
+  | 'zoom_scheduled'
+  | 'callback_scheduled'
+  | 'estimate_requested'
+  | 'email_plus_callback'
+  | 'decision_maker_identified'
+  | 'info_gathered'
+  | 'no_fit'
+  | 'do_not_call'
+  | 'no_answer'
+  | 'voicemail'
+  | 'other';
+
+export type ConfidenceLevel = 'confident' | 'somewhat' | 'not_confident';
+
+export interface ListeningStats {
+  questionsAsked: number;
+  answersRecorded: number; // "They Finished" presses tied to a question
+  pitchStatements: number;
+  questionsWithoutAnswer: number; // penalty counter
+}
+
+export interface CallQualityChecklist {
+  gotName: boolean | null;
+  confirmedRole: boolean | null;
+  askedBeforePitching: boolean | null;
+  letThemFinish: boolean | null;
+  followUpBeforeObjection: boolean | null;
+  securedNextStep: boolean | null;
+  stayedCalmRespectful: boolean | null;
+  learnedSomethingUseful: boolean | null;
+}
+
+export interface EstimateInfo {
+  vehicleType?: string;
+  make?: string;
+  model?: string;
+  condition?: 'new' | 'used' | '';
+  quantity?: string;
+  bodyStyle?: string;
+  mileageNeeds?: string;
+  upfitNeeds?: string;
+  wrapNeeds?: string;
+  desiredDelivery?: string;
+  acquisitionPreference?: 'purchase' | 'finance' | 'lease' | 'unsure' | '';
+  currentVehicleOrTrade?: string;
+  creditSituation?: string;
+  decisionMaker?: string;
+  otherPeopleInvolved?: string;
+  preferredFollowUpTime?: string;
+}
+
+export interface ZoomInfo {
+  date?: string; // ISO date
+  time?: string;
+  email?: string;
+  attendees?: string;
+  topic?: string;
+}
+
+export interface ObjectionLogEntry {
+  id: string;
+  key: string;
+  label: string;
+  followUpAsked: boolean;
+  resolvedNextStep: boolean;
+  timestamp: number;
+}
+
+export interface CallRecord {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  contactType: ContactType | null;
+  stage: CallStage;
+
+  // Identity / company info
+  company: string;
+  contactName: string;
+  role: string;
+  phone: string;
+  email: string;
+  industry: string;
+
+  // Fleet / discovery
+  fleetSize: string;
+  vehicleTypes: string[];
+  currentAcquisitionMethod: string;
+  currentProvider: string;
+  currentNeed: string;
+  futureNeed: string;
+  timeline: string;
+  painPoint: string;
+
+  // Path history — plain-language breadcrumbs of what was discovered
+  discoveryTags: string[];
+
+  // Objections
+  objections: ObjectionLogEntry[];
+
+  // Outcomes
+  bestOpportunity: string;
+  nextAction: string;
+  followUpDate: string; // ISO datetime string
+  zoom: ZoomInfo | null;
+  estimateRequested: boolean;
+  estimate: EstimateInfo | null;
+
+  // Free text
+  notes: string;
+
+  // End of call
+  outcome: OutcomeType | null;
+  callQuality: CallQualityChecklist;
+  confidence: ConfidenceLevel | null;
+
+  // Listening
+  listening: ListeningStats;
+
+  // Meta
+  openingApproach: string; // which opening line/variant was used
+  completed: boolean;
+  followUpCompleted: boolean;
+}
+
+export interface ScriptSettings {
+  receptionistOpening: string;
+  receptionistIntro: string;
+  ownerOpening: string;
+  ownerConfirm: string;
+  ownerReason: string;
+  fleetOpening: string;
+  fleetPrimary: string;
+  zoomTransition: string;
+  callbackTransition: string;
+  emailTransition: string;
+  emailFollowUp: string;
+  voicemail: string;
+  respectfulExit: string;
+  valueStatementSmall: string;
+  valueStatementVendor: string;
+}
+
+export const DEFAULT_SCRIPTS: ScriptSettings = {
+  receptionistOpening: 'Hey, who am I speaking with?',
+  receptionistIntro: "Nice to meet you, {name}. I'm Brayden with Apple Commercial Leasing.",
+  ownerOpening: 'Hey, who am I speaking with?',
+  ownerConfirm: '{name}, are you the owner?',
+  ownerReason:
+    'I work with businesses when they need to add or replace commercial vehicles, and I wanted to understand how you currently handle that.',
+  fleetOpening: 'Hey, who am I speaking with?',
+  fleetPrimary:
+    'I work with businesses when they need to source, finance, upfit, or replace commercial vehicles. I wanted to understand how you currently manage acquisitions.',
+  zoomTransition:
+    'Based on what you told me about {issue}, it may be easier if I put a couple of options in front of you instead of trying to explain everything over the phone. Would you be open to a 15-minute Zoom?',
+  callbackTransition: 'No problem. What day and time would be better for me to call you?',
+  emailTransition: 'Absolutely. What would be most useful for me to include?',
+  emailFollowUp: "I'll send that today. Would {when} be reasonable for me to follow up?",
+  voicemail:
+    "Hey {name}, this is Brayden with Apple Commercial Leasing. I help businesses handle the process of getting their next commercial vehicle. I'll try you again {when} — no need to call back unless it's easier for you.",
+  respectfulExit:
+    "Understood. Thanks for giving me a minute, {name}. I'll make a note so I'm not calling you without a reason.",
+  valueStatementSmall:
+    'That\u2019s where I can help. You would have one person handling the vehicle, financing options, upfit, wrap, and delivery instead of managing each part yourself.',
+  valueStatementVendor:
+    "I'm not asking you to replace a good relationship. Would it be useful to have me as a second option when they can't find something or timing gets tight?",
+};
+
+export interface AppSettings {
+  scripts: ScriptSettings;
+  repName: string;
+  companyName: string;
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  scripts: DEFAULT_SCRIPTS,
+  repName: 'Brayden',
+  companyName: 'Apple Commercial Leasing',
+};
+
+export function emptyListening(): ListeningStats {
+  return { questionsAsked: 0, answersRecorded: 0, pitchStatements: 0, questionsWithoutAnswer: 0 };
+}
+
+export function emptyQuality(): CallQualityChecklist {
+  return {
+    gotName: null,
+    confirmedRole: null,
+    askedBeforePitching: null,
+    letThemFinish: null,
+    followUpBeforeObjection: null,
+    securedNextStep: null,
+    stayedCalmRespectful: null,
+    learnedSomethingUseful: null,
+  };
+}
+
+export function newCall(): CallRecord {
+  const now = Date.now();
+  return {
+    id: 'call_' + now.toString(36) + Math.random().toString(36).slice(2, 7),
+    createdAt: now,
+    updatedAt: now,
+    contactType: null,
+    stage: 'identify',
+    company: '',
+    contactName: '',
+    role: '',
+    phone: '',
+    email: '',
+    industry: '',
+    fleetSize: '',
+    vehicleTypes: [],
+    currentAcquisitionMethod: '',
+    currentProvider: '',
+    currentNeed: '',
+    futureNeed: '',
+    timeline: '',
+    painPoint: '',
+    discoveryTags: [],
+    objections: [],
+    bestOpportunity: '',
+    nextAction: '',
+    followUpDate: '',
+    zoom: null,
+    estimateRequested: false,
+    estimate: null,
+    notes: '',
+    outcome: null,
+    callQuality: emptyQuality(),
+    confidence: null,
+    listening: emptyListening(),
+    openingApproach: '',
+    completed: false,
+    followUpCompleted: false,
+  };
+}
+
+export function listeningScore(l: ListeningStats): number {
+  // Heuristic estimate, not a real audio measurement.
+  const positives = l.answersRecorded * 2;
+  const negatives = l.pitchStatements * 1.5 + l.questionsWithoutAnswer * 1;
+  const total = l.questionsAsked + l.pitchStatements || 1;
+  const raw = 50 + ((positives - negatives) / total) * 25;
+  return Math.max(0, Math.min(100, Math.round(raw)));
+}

@@ -1,0 +1,138 @@
+import React, { useMemo, useState } from 'react';
+import { useAppStore } from '../store/AppStore';
+import type { CallRecord } from '../types';
+
+type Bucket = 'overdue' | 'today' | 'soon' | 'future';
+
+function bucketOf(iso: string): Bucket {
+  const d = new Date(iso);
+  const now = new Date();
+  const diffDays = (d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
+  if (d.toDateString() === now.toDateString()) return 'today';
+  if (diffDays < 0) return 'overdue';
+  if (diffDays <= 7) return 'soon';
+  return 'future';
+}
+
+function recommendedOpener(c: CallRecord): string {
+  if (c.zoom?.topic) return `Follow up on the Zoom about ${c.zoom.topic}.`;
+  if (c.painPoint) return `Reference their point about ${c.painPoint}.`;
+  if (c.discoveryTags.length > 0)
+    return `Reference what they said about ${c.discoveryTags[c.discoveryTags.length - 1]}.`;
+  return "Reconnect and ask what's changed since you last spoke.";
+}
+
+export const FollowUps: React.FC = () => {
+  const { calls, updateCallById } = useAppStore();
+  const [rescheduling, setRescheduling] = useState<string | null>(null);
+  const [newDate, setNewDate] = useState('');
+  const [newTime, setNewTime] = useState('');
+
+  const pending = useMemo(
+    () => calls.filter((c) => c.completed && c.followUpDate && !c.followUpCompleted),
+    [calls],
+  );
+
+  const grouped = useMemo(() => {
+    const g: Record<Bucket, CallRecord[]> = { overdue: [], today: [], soon: [], future: [] };
+    pending.forEach((c) => g[bucketOf(c.followUpDate)].push(c));
+    (Object.keys(g) as Bucket[]).forEach((b) =>
+      g[b].sort((a, b2) => new Date(a.followUpDate).getTime() - new Date(b2.followUpDate).getTime()),
+    );
+    return g;
+  }, [pending]);
+
+  const sections: { key: Bucket; label: string }[] = [
+    { key: 'overdue', label: 'Overdue' },
+    { key: 'today', label: 'Due today' },
+    { key: 'soon', label: 'Due soon' },
+    { key: 'future', label: 'Future' },
+  ];
+
+  return (
+    <div className="app-main">
+      <div className="page-header">
+        <h1 className="hero-title" style={{ fontSize: 24 }}>
+          Follow-ups
+        </h1>
+      </div>
+
+      {pending.length === 0 && (
+        <div className="empty-state card">
+          <p>Nothing waiting on you right now. Follow-ups you schedule during a call will show up here.</p>
+        </div>
+      )}
+
+      {sections.map(
+        (s) =>
+          grouped[s.key].length > 0 && (
+            <div key={s.key}>
+              <div className="section-title">{s.label}</div>
+              {grouped[s.key].map((c) => (
+                <div className={`card followup-card ${s.key === 'soon' ? '' : s.key}`} key={c.id}>
+                  <strong>{c.company || c.contactName || 'Unnamed contact'}</strong>
+                  {c.contactName && c.company && <span className="muted"> · {c.contactName}</span>}
+                  <div className="followup-meta">{c.nextAction || 'Follow-up'}</div>
+                  <div className="followup-meta">{recommendedOpener(c)}</div>
+                  <div className="followup-meta mono">
+                    {new Date(c.followUpDate).toLocaleString(undefined, {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                  </div>
+                  <div className="btn-row" style={{ marginTop: 10 }}>
+                    {c.phone && (
+                      <a className="btn btn-outline btn-sm" href={`tel:${c.phone}`}>
+                        Call
+                      </a>
+                    )}
+                    <button
+                      className="btn btn-success btn-sm"
+                      onClick={() => updateCallById(c.id, { followUpCompleted: true })}
+                    >
+                      Complete
+                    </button>
+                    <button
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        setRescheduling(c.id);
+                        setNewDate('');
+                        setNewTime('');
+                      }}
+                    >
+                      Reschedule
+                    </button>
+                  </div>
+                  {rescheduling === c.id && (
+                    <div style={{ marginTop: 10 }}>
+                      <div className="field">
+                        <label>New date</label>
+                        <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                      </div>
+                      <div className="field">
+                        <label>New time</label>
+                        <input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
+                      </div>
+                      <button
+                        className="btn btn-primary btn-sm"
+                        disabled={!newDate || !newTime}
+                        onClick={() => {
+                          updateCallById(c.id, { followUpDate: `${newDate}T${newTime}` });
+                          setRescheduling(null);
+                        }}
+                      >
+                        Save new time
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ),
+      )}
+    </div>
+  );
+};

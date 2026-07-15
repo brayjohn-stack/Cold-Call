@@ -1,0 +1,84 @@
+import React from 'react';
+
+interface GaugeProps {
+  value: number; // 0-100
+  large?: boolean;
+  caption?: string;
+}
+
+// A semi-circle instrument-cluster style gauge. Deliberately echoes a
+// vehicle dashboard, tying the "listening score" back to the app's subject.
+export const Gauge: React.FC<GaugeProps> = ({ value, large, caption }) => {
+  const clamped = Math.max(0, Math.min(100, value));
+  const size = large ? 200 : 56;
+  const cx = size / 2;
+  const cy = size * 0.62;
+  const r = size * 0.42;
+  const startAngle = 180;
+  const endAngle = 0;
+  const angle = startAngle - (clamped / 100) * (startAngle - endAngle);
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const needleLen = r * 0.86;
+  const nx = cx + needleLen * Math.cos(rad(angle));
+  const ny = cy - needleLen * Math.sin(rad(angle));
+
+  const arcPoint = (deg: number, radius: number) => ({
+    x: cx + radius * Math.cos(rad(deg)),
+    y: cy - radius * Math.sin(rad(deg)),
+  });
+
+  const start = arcPoint(180, r);
+  const end = arcPoint(0, r);
+  const trackPath = `M ${start.x} ${start.y} A ${r} ${r} 0 0 1 ${end.x} ${end.y}`;
+
+  const valAngle = angle;
+  const valPoint = arcPoint(valAngle, r);
+  const valuePath = `M ${start.x} ${start.y} A ${r} ${r} 0 0 1 ${valPoint.x} ${valPoint.y}`;
+
+  const ticks = [0, 25, 50, 75, 100].map((t) => {
+    const a = 180 - (t / 100) * 180;
+    const inner = arcPoint(a, r * 0.82);
+    const outer = arcPoint(a, r * 0.98);
+    return { t, inner, outer };
+  });
+
+  const color = clamped >= 70 ? 'var(--green)' : clamped >= 40 ? 'var(--amber)' : 'var(--red)';
+
+  return (
+    <div className={large ? 'gauge gauge-large' : 'gauge'}>
+      <svg viewBox={`0 0 ${size} ${size * 0.72}`}>
+        <path
+          d={trackPath}
+          fill="none"
+          stroke={large ? '#e7e9e4' : 'rgba(255,255,255,0.18)'}
+          strokeWidth={size * 0.09}
+          strokeLinecap="round"
+        />
+        <path d={valuePath} fill="none" stroke={color} strokeWidth={size * 0.09} strokeLinecap="round" />
+        {ticks.map((tk) => (
+          <line
+            key={tk.t}
+            x1={tk.inner.x}
+            y1={tk.inner.y}
+            x2={tk.outer.x}
+            y2={tk.outer.y}
+            stroke={large ? '#c7cbc3' : 'rgba(255,255,255,0.35)'}
+            strokeWidth={1.5}
+          />
+        ))}
+        <line
+          x1={cx}
+          y1={cy}
+          x2={nx}
+          y2={ny}
+          stroke={large ? 'var(--navy)' : '#fff'}
+          strokeWidth={large ? 3 : 2}
+          strokeLinecap="round"
+        />
+        <circle cx={cx} cy={cy} r={size * 0.045} fill={large ? 'var(--navy)' : '#fff'} />
+      </svg>
+      <div className="gauge-value">{clamped}</div>
+      {caption && <div className="gauge-caption">{caption}</div>}
+    </div>
+  );
+};
